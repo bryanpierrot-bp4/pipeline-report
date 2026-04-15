@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pipeline Report</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0d0f12;
+    --surface: #151820;
+    --surface2: #1c2029;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --dim: #3d4451;
+    --green: #34d399;
+    --green-bg: rgba(52,211,153,0.08);
+    --red: #f87171;
+    --red-bg: rgba(248,113,113,0.08);
+    --blue: #60a5fa;
+    --blue-bg: rgba(96,165,250,0.08);
+    --amber: #fbbf24;
+    --amber-bg: rgba(251,191,36,0.08);
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* Header */
+  .header {
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    z-index: 10;
+  }
+  .header-left { display: flex; align-items: center; gap: 16px; }
+  .logo {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .logo span { color: var(--text); }
+  .divider-v { width: 1px; height: 20px; background: var(--border2); }
+  .header-date {
+    font-size: 13px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  .run-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 18px;
+    background: var(--text);
+    color: var(--bg);
+    border: none;
+    border-radius: 6px;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .run-btn:hover { opacity: 0.85; }
+  .run-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .run-btn svg { width: 14px; height: 14px; }
+
+  /* Main */
+  .main { max-width: 860px; margin: 0 auto; padding: 32px 32px 80px; }
+
+  /* Status */
+  .status {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 24px;
+    font-size: 13px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  .status.visible { display: flex; }
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid var(--border2);
+    border-top-color: var(--text);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-box {
+    display: none;
+    padding: 14px 18px;
+    background: var(--red-bg);
+    border: 1px solid rgba(248,113,113,0.2);
+    border-radius: 8px;
+    margin-bottom: 24px;
+    font-size: 13px;
+    color: var(--red);
+    font-family: var(--mono);
+    line-height: 1.6;
+  }
+  .error-box.visible { display: block; }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 80px 32px;
+    color: var(--dim);
+  }
+  .empty-state .icon {
+    font-size: 32px;
+    margin-bottom: 16px;
+    opacity: 0.4;
+  }
+  .empty-state p {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* Summary bar */
+  .summary {
+    display: none;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 28px;
+  }
+  .summary.visible { display: grid; }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .stat-label {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 6px;
+  }
+  .stat-value {
+    font-size: 22px;
+    font-weight: 600;
+    font-family: var(--mono);
+  }
+  .stat-value.green { color: var(--green); }
+  .stat-value.red { color: var(--red); }
+  .stat-value.blue { color: var(--blue); }
+  .stat-value.amber { color: var(--amber); }
+
+  /* Sections */
+  .sections { display: none; flex-direction: column; gap: 12px; }
+  .sections.visible { display: flex; }
+
+  .section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    animation: fadeUp 0.3s ease both;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .section:nth-child(1) { animation-delay: 0.05s; }
+  .section:nth-child(2) { animation-delay: 0.10s; }
+  .section:nth-child(3) { animation-delay: 0.15s; }
+  .section:nth-child(4) { animation-delay: 0.20s; }
+  .section:nth-child(5) { animation-delay: 0.25s; }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-head-left { display: flex; align-items: center; gap: 10px; }
+  .section-indicator {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .ind-blue  { background: var(--blue); }
+  .ind-green { background: var(--green); }
+  .ind-red   { background: var(--red); }
+  .ind-amber { background: var(--amber); }
+  .ind-dim   { background: var(--dim); }
+
+  .section-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .section-count {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 99px;
+  }
+  .ct-blue  { background: var(--blue-bg);  color: var(--blue); }
+  .ct-green { background: var(--green-bg); color: var(--green); }
+  .ct-red   { background: var(--red-bg);   color: var(--red); }
+  .ct-amber { background: var(--amber-bg); color: var(--amber); }
+  .ct-dim   { background: rgba(255,255,255,0.05); color: var(--muted); }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 16px;
+    padding: 11px 18px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+  }
+  .row:last-child { border-bottom: none; }
+  .row:hover { background: var(--surface2); }
+
+  .row-left { min-width: 0; }
+  .row-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 3px;
+  }
+  .row-meta {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .row-arr {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .arr-pos  { color: var(--green); }
+  .arr-zero { color: var(--dim); }
+  .arr-neg  { color: var(--red); }
+
+  .move-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-top: 4px;
+  }
+  .move-badge.advance { background: var(--green-bg); color: var(--green); }
+  .move-badge.regress { background: var(--red-bg);   color: var(--red); }
+  .move-badge.neutral { background: var(--blue-bg);  color: var(--blue); }
+
+  .empty-row {
+    padding: 14px 18px;
+    font-size: 13px;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-style: italic;
+  }
+
+  /* Footer */
+  .footer {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--dim);
+    font-family: var(--mono);
+  }
+  .footer.visible { display: flex; }
+  .copy-btn {
+    padding: 6px 14px;
+    background: transparent;
+    border: 1px solid var(--border2);
+    border-radius: 5px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .copy-btn:hover { border-color: var(--text); color: var(--text); }
+
+  @media (max-width: 600px) {
+    .header { padding: 16px 20px; }
+    .main { padding: 20px 20px 60px; }
+    .summary { grid-template-columns: repeat(2, 1fr); }
+    .header-date { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="logo"><span>Pipeline</span> · Daily</div>
+    <div class="divider-v"></div>
+    <div class="header-date" id="header-date"></div>
+  </div>
+  <button class="run-btn" id="run-btn" onclick="runReport()">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M8 3v10M3 8l5-5 5 5"/>
+    </svg>
+    Pull report
+  </button>
+</div>
+
+<div class="main">
+  <div class="status" id="status">
+    <div class="spinner"></div>
+    <span id="status-text">Connecting to Salesforce...</span>
+  </div>
+  <div class="error-box" id="error-box"></div>
+
+  <div id="empty-state" class="empty-state">
+    <div class="icon">◈</div>
+    <p>MajEnt US-SouthCentral + MajEnt US-Southeast<br>Click <strong>Pull report</strong> to load today's pipeline movements.</p>
+  </div>
+
+  <div class="summary" id="summary">
+    <div class="stat">
+      <div class="stat-label">New Engage</div>
+      <div class="stat-value blue" id="s-engage">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Advanced</div>
+      <div class="stat-value green" id="s-adv">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Closed Won</div>
+      <div class="stat-value green" id="s-won">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Closed Lost / Back</div>
+      <div class="stat-value red" id="s-down">—</div>
+    </div>
+  </div>
+
+  <div class="sections" id="sections">
+    <div class="section" id="sec-engage">
+      <div class="section-head">
+        <div class="section-head-left">
+          <div class="section-indicator ind-blue"></div>
+          <div class="section-title">New — Engage</div>
+        </div>
+        <div class="section-count ct-blue" id="ct-engage">0</div>
+      </div>
+      <div id="list-engage"></div>
+    </div>
+    <div class="section" id="sec-discover">
+      <div class="section-head">
+        <div class="section-head-left">
+          <div class="section-indicator ind-blue"></div>
+          <div class="section-title">Moved into Discover</div>
+        </div>
+        <div class="section-count ct-blue" id="ct-discover">0</div>
+      </div>
+      <div id="list-discover"></div>
+    </div>
+    <div class="section" id="sec-adv">
+      <div class="section-head">
+        <div class="section-head-left">
+          <div class="section-indicator ind-green"></div>
+          <div class="section-title">Advanced in stage</div>
+        </div>
+        <div class="section-count ct-green" id="ct-adv">0</div>
+      </div>
+      <div id="list-adv"></div>
+    </div>
+    <div class="section" id="sec-leads">
+      <div class="section-head">
+        <div class="section-head-left">
+          <div class="section-indicator ind-amber"></div>
+          <div class="section-title">New leads</div>
+        </div>
+        <div class="section-count ct-amber" id="ct-leads">0</div>
+      </div>
+      <div id="list-leads"></div>
+    </div>
+    <div class="section" id="sec-down">
+      <div class="section-head">
+        <div class="section-head-left">
+          <div class="section-indicator ind-red"></div>
+          <div class="section-title">Moved back / Closed Lost</div>
+        </div>
+        <div class="section-count ct-red" id="ct-down">0</div>
+      </div>
+      <div id="list-down"></div>
+    </div>
+  </div>
+
+  <div class="footer" id="footer">
+    <span id="footer-text"></span>
+    <button class="copy-btn" onclick="copyReport()">Copy as email</button>
+  </div>
+</div>
+
+<script>
+const ADVANCE_PATH = ['Discover','Scope','Technical Validation','Business Justification','Proposal','Negotiate','Signature Ready','Closed Won'];
+const ALL_STAGES   = ['Engage','Discover','Scope','Technical Validation','Business Justification','Renewal Planning','Renewal Discussion','Proposal','Negotiate','Signature Ready','Closed Won','Closed Lost'];
+const ADV = {}, ALL = {};
+ADVANCE_PATH.forEach((s,i) => ADV[s] = i);
+ALL_STAGES.forEach((s,i)   => ALL[s] = i);
+
+function isAdvance(f,t)   { return ADV[f]!==undefined && ADV[t]!==undefined && ADV[t]>ADV[f] && t!=='Discover'; }
+function isRegression(f,t){ return t==='Closed Lost' || (ALL[f]!==undefined && ALL[t]!==undefined && ALL[t]<ALL[f]); }
+
+function fmtARR(n) {
+  if (n===null||n===undefined||n==='') return null;
+  n = parseFloat(n); if (isNaN(n)) return null;
+  const sign = n<0?'-':'', abs = Math.abs(n);
+  if (abs>=1000000) return sign+'$'+(abs/1000000).toFixed(1)+'M';
+  if (abs>=1000)    return sign+'$'+Math.round(abs/1000)+'K';
+  return sign+'$'+Math.round(abs);
+}
+function arrClass(n) {
+  if (n===null||n===undefined) return 'arr-zero';
+  n = parseFloat(n);
+  if (n>0) return 'arr-pos'; if (n<0) return 'arr-neg'; return 'arr-zero';
+}
+
+// Set header date
+const now = new Date();
+document.getElementById('header-date').textContent = now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+
+let lastReport = null;
+
+function setStatus(msg) {
+  const el = document.getElementById('status');
+  const txt = document.getElementById('status-text');
+  if (msg) { el.classList.add('visible'); txt.textContent = msg; }
+  else      { el.classList.remove('visible'); }
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-box');
+  el.textContent = msg;
+  el.classList.add('visible');
+}
+
+function renderList(listId, ctId, items, emptyMsg) {
+  document.getElementById(ctId).textContent = items.length;
+  if (!items.length) {
+    document.getElementById(listId).innerHTML = `<div class="empty-row">${emptyMsg}</div>`;
+    return;
+  }
+  document.getElementById(listId).innerHTML = items.map(item => {
+    const arrVal = fmtARR(item.arr);
+    const arrHtml = arrVal ? `<div class="row-arr ${arrClass(item.arr)}">${arrVal}</div>` : '';
+    const badgeHtml = item.move ? `<div class="move-badge ${item.moveClass}">${item.move}</div>` : '';
+    return `<div class="row">
+      <div class="row-left">
+        <div class="row-name">${item.name}</div>
+        ${badgeHtml}
+        <div class="row-meta">${item.meta||''}</div>
+      </div>
+      ${arrHtml}
+    </div>`;
+  }).join('');
+}
+
+async function runReport() {
+  document.getElementById('run-btn').disabled = true;
+  document.getElementById('run-btn').textContent = 'Loading...';
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('error-box').classList.remove('visible');
+  document.getElementById('summary').classList.remove('visible');
+  document.getElementById('sections').classList.remove('visible');
+  document.getElementById('footer').classList.remove('visible');
+
+  const since = new Date(Date.now() - 24*60*60*1000).toISOString();
+
+  try {
+    setStatus('Querying Salesforce for pipeline movements...');
+
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1500,
+        system: `You are a Salesforce data agent. Run SOQL queries and return ONLY valid JSON, no markdown, no preamble.
+
+Return exactly:
+{
+  "newEngage":      [{"name":string,"owner":string,"team":string,"arr":number|null}],
+  "movedToDiscover":[{"name":string,"owner":string,"team":string,"arr":number|null}],
+  "stageChanges":   [{"name":string,"owner":string,"team":string,"arr":number|null,"from":string,"to":string}],
+  "newLeads":       [{"name":string,"company":string,"source":string}],
+  "closedLost":     [{"name":string,"owner":string,"team":string,"arr":number|null}]
+}
+stageChanges = all OpportunityFieldHistory Field=StageName records for these teams in last 24h, excluding moves to Discover (those go in movedToDiscover). Include all other moves.
+Use Delta_ARR__c for ARR. If any query errors return [].`,
+        messages: [{
+          role: 'user',
+          content: `Now: ${new Date().toISOString()}. Since: ${since}.
+
+1. SELECT Name, Owner.Name, Sales_Team__c, Delta_ARR__c FROM Opportunity WHERE StageName='Engage' AND CreatedDate >= ${since} AND Sales_Team__c IN ('MajEnt US-SouthCentral','MajEnt US-Southeast') ORDER BY CreatedDate DESC LIMIT 50
+
+2. SELECT Opportunity.Name, Opportunity.Owner.Name, Opportunity.Sales_Team__c, Opportunity.Delta_ARR__c FROM OpportunityFieldHistory WHERE Field='StageName' AND NewValue='Discover' AND CreatedDate >= ${since} AND Opportunity.Sales_Team__c IN ('MajEnt US-SouthCentral','MajEnt US-Southeast') LIMIT 50
+
+3. SELECT Opportunity.Name, Opportunity.Owner.Name, Opportunity.Sales_Team__c, Opportunity.Delta_ARR__c, OldValue, NewValue FROM OpportunityFieldHistory WHERE Field='StageName' AND NewValue != 'Discover' AND CreatedDate >= ${since} AND Opportunity.Sales_Team__c IN ('MajEnt US-SouthCentral','MajEnt US-Southeast') LIMIT 100
+
+4. SELECT Name, Company, LeadSource FROM Lead WHERE CreatedDate >= ${since} AND IsConverted=false ORDER BY CreatedDate DESC LIMIT 30
+
+Return only JSON.`
+        }],
+        mcp_servers: [{type:'url', url:'https://dbt.runlayer.com/api/v1/proxy/70b141cc-940c-4190-8da5-f9cd50d34923/mcp', name:'salesforce'}]
+      })
+    });
+
+    const data = await resp.json();
+    const text = (data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+    const r = JSON.parse(text.replace(/```json|```/g,'').trim());
+
+    const changes = r.stageChanges || [];
+    const adv  = changes.filter(o => isAdvance(o.from, o.to));
+    const down = [...changes.filter(o => isRegression(o.from, o.to)),
+                  ...(r.closedLost||[]).map(o=>({...o,from:'?',to:'Closed Lost'}))];
+
+    // Summary stats
+    const wonCount = adv.filter(o=>o.to==='Closed Won').length;
+    document.getElementById('s-engage').textContent = (r.newEngage||[]).length;
+    document.getElementById('s-adv').textContent    = adv.length;
+    document.getElementById('s-won').textContent    = wonCount;
+    document.getElementById('s-down').textContent   = down.length;
+
+    const metaStr = (o) => [o.owner, o.team].filter(Boolean).join(' · ');
+
+    renderList('list-engage','ct-engage',
+      (r.newEngage||[]).map(o=>({name:o.name, meta:metaStr(o), arr:o.arr})),
+      'No new Engage opportunities today');
+
+    renderList('list-discover','ct-discover',
+      (r.movedToDiscover||[]).map(o=>({name:o.name, meta:metaStr(o), arr:o.arr})),
+      'None today');
+
+    renderList('list-adv','ct-adv',
+      adv.map(o=>({
+        name:o.name, arr:o.arr,
+        move: o.from+' → '+o.to, moveClass:'advance',
+        meta: metaStr(o)
+      })),
+      'No stage advances today');
+
+    renderList('list-leads','ct-leads',
+      (r.newLeads||[]).map(l=>({name:l.name, meta:[l.company,l.source].filter(Boolean).join(' · ')})),
+      'No new leads today');
+
+    renderList('list-down','ct-down',
+      down.map(o=>({
+        name:o.name, arr:o.arr,
+        move: (o.from||'?')+' → '+(o.to||'?'), moveClass:'regress',
+        meta: metaStr(o)
+      })),
+      'No regressions or Closed Lost today');
+
+    lastReport = { newEngage:r.newEngage||[], movedToDiscover:r.movedToDiscover||[], advanced:adv, newLeads:r.newLeads||[], movedBack:down };
+
+    document.getElementById('summary').classList.add('visible');
+    document.getElementById('sections').classList.add('visible');
+    const footerDate = now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+    document.getElementById('footer-text').textContent = 'Last pulled ' + new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+    document.getElementById('footer').classList.add('visible');
+    setStatus('');
+
+  } catch(err) {
+    setStatus('');
+    showError('Error: ' + err.message);
+    document.getElementById('empty-state').style.display = '';
+  }
+
+  document.getElementById('run-btn').disabled = false;
+  document.getElementById('run-btn').textContent = 'Pull report';
+}
+
+function copyReport() {
+  if (!lastReport) return;
+  const r = lastReport;
+  const dateStr = now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+  const fA = n => { const v=fmtARR(n); return v||''; };
+  const lines = (arr, fn) => arr.length ? arr.map(x=>'  • '+fn(x)).join('\n') : '  None';
+
+  const body = `Daily pipeline update — ${dateStr}
+Region: MajEnt US-SouthCentral + MajEnt US-Southeast
+
+NEW — ENGAGE (${r.newEngage.length})
+${lines(r.newEngage, o=>[o.name,o.owner,o.team,fA(o.arr)].filter(Boolean).join(' | '))}
+
+MOVED INTO DISCOVER (${r.movedToDiscover.length})
+${lines(r.movedToDiscover, o=>[o.name,o.owner,o.team,fA(o.arr)].filter(Boolean).join(' | '))}
+
+ADVANCED IN STAGE (${r.advanced.length})
+${lines(r.advanced, o=>[o.name,o.from+' → '+o.to,o.owner,fA(o.arr)].filter(Boolean).join(' | '))}
+
+NEW LEADS (${r.newLeads.length})
+${lines(r.newLeads, l=>[l.name,l.company,l.source].filter(Boolean).join(' | '))}
+
+MOVED BACK / CLOSED LOST (${r.movedBack.length})
+${lines(r.movedBack, o=>[o.name,(o.from||'?')+' → '+(o.to||'?'),o.owner,fA(o.arr)].filter(Boolean).join(' | '))}`;
+
+  navigator.clipboard.writeText(body).catch(()=>{});
+  const btn = document.querySelector('.copy-btn');
+  btn.textContent = 'Copied!';
+  setTimeout(()=>btn.textContent='Copy as email', 2000);
+}
+</script>
+</body>
+</html>
